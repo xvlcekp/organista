@@ -1283,6 +1283,27 @@ void main() {
         );
       });
 
+      test('should throw RepositoryNetworkException for an offline FirebaseException', () async {
+        // ORGANISTA-7F (Android, `unavailable`) and ORGANISTA-7E (iOS, `unknown`): since cloud_firestore 7.1 the
+        // count query converts its PlatformException to a FirebaseException like every other Firestore call.
+        for (final code in ['unavailable', 'unknown']) {
+          final mockFirestore = MockFirebaseFirestore();
+          final repo = FirebaseFirestoreRepository(
+            instance: mockFirestore,
+            skipSettingsConfiguration: true,
+          );
+
+          when(() => mockFirestore.collection(any())).thenThrow(
+            FirebaseException(plugin: 'cloud_firestore', code: code, message: 'Unable to resolve host'),
+          );
+
+          await expectLater(
+            () => repo.getRepositoryMusicSheetsCount('any'),
+            throwsA(isA<RepositoryNetworkException>()),
+          );
+        }
+      });
+
       test('should return default value for iOS-shaped permission-denied PlatformException', () async {
         // On iOS the Firestore plugin puts the Firestore error code at the top level of the
         // PlatformException, unlike Android which uses 'firebase_firestore' with the code in details.

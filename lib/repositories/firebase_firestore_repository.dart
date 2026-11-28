@@ -783,11 +783,7 @@ class FirebaseFirestoreRepository {
   /// auth token cannot be refreshed, which is what happens when the device goes offline with an expired token.
   static const Set<String> _transientFirestoreErrorCodes = {'unavailable', 'unknown', 'unauthenticated'};
 
-  bool _isTransientFirestoreError(Object e) {
-    if (e is! PlatformException) return false;
-    return _transientFirestoreErrorCodes.contains(e.code) ||
-        _transientFirestoreErrorCodes.contains(_firestoreErrorCode(e));
-  }
+  bool _isTransientFirestoreError(Object e) => _transientFirestoreErrorCodes.contains(_firestoreErrorCode(e));
 
   void _handleRepositoryError(Object e, StackTrace stackTrace, String logMessage) {
     if (_isTransientFirestoreError(e)) {

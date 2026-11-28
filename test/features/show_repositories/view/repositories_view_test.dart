@@ -8,13 +8,18 @@ import 'package:organista/features/authentication/auth_bloc/auth_bloc.dart';
 import 'package:organista/features/show_repositories/cubit/show_repositories_cubit.dart';
 
 import 'package:organista/features/show_repositories/models/repositories_view_mode.dart';
+import 'package:organista/features/show_repositories/models/repository_error.dart';
 import 'package:organista/features/show_repositories/view/repositories_view.dart';
 import 'package:organista/l10n/app_localizations.dart';
 import 'package:organista/models/music_sheets/music_sheet.dart';
 import 'package:organista/widgets/scroll_aware_fab.dart';
 import 'package:organista/models/repositories/repository.dart';
 import 'package:organista/repositories/firebase_firestore_repository.dart';
+import 'package:organista/repositories/settings_repository.dart';
 import 'package:organista/services/auth/auth_user.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 class MockShowRepositoriesCubit extends MockCubit<ShowRepositoriesState> implements ShowRepositoriesCubit {}
 
@@ -27,11 +32,16 @@ void main() {
     late MockShowRepositoriesCubit mockRepositoriesCubit;
     late MockAuthBloc mockAuthBloc;
     late MockFirebaseFirestoreRepository mockFirebaseRepository;
+    late SettingsRepository settingsRepository;
 
-    setUp(() {
+    setUp(() async {
       mockRepositoriesCubit = MockShowRepositoriesCubit();
       mockAuthBloc = MockAuthBloc();
       mockFirebaseRepository = MockFirebaseFirestoreRepository();
+      SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
+      settingsRepository = SettingsRepository(
+        await SharedPreferencesWithCache.create(cacheOptions: const SharedPreferencesWithCacheOptions()),
+      );
 
       // Mock the getRepositoryMusicSheetsCount method to return a Future<int>
       when(() => mockFirebaseRepository.getRepositoryMusicSheetsCount(any())).thenAnswer((_) async => 0);
@@ -91,8 +101,11 @@ void main() {
 
       final home = mode == RepositoriesViewMode.management ? Scaffold(body: view) : view;
 
-      return RepositoryProvider<FirebaseFirestoreRepository>.value(
-        value: mockFirebaseRepository,
+      return MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<FirebaseFirestoreRepository>.value(value: mockFirebaseRepository),
+          RepositoryProvider<SettingsRepository>.value(value: settingsRepository),
+        ],
         child: MultiBlocProvider(
           providers: [
             BlocProvider<AuthBloc>.value(value: mockAuthBloc),
@@ -187,6 +200,49 @@ void main() {
         expect(find.byType(GridView), findsOneWidget);
         expect(find.text('Public Repo 1'), findsOneWidget);
         expect(find.text('Public Repo 2'), findsOneWidget);
+      });
+
+      group('music sheets count', () {
+        RepositoriesState stateWithOneRepository() => RepositoriesState(
+          publicRepositories: [createTestRepository(id: 'repo-1', name: 'Public Repo 1')],
+          privateRepositories: const [],
+        );
+
+        void countQueryFailsOffline() {
+          when(
+            () => mockFirebaseRepository.getRepositoryMusicSheetsCount(any()),
+          ).thenAnswer((_) async => throw const RepositoryNetworkException());
+        }
+
+        testWidgets('should display the fetched count and remember it', (tester) async {
+          when(() => mockFirebaseRepository.getRepositoryMusicSheetsCount('repo-1')).thenAnswer((_) async => 7);
+
+          await tester.pumpWidget(createWidgetUnderTest(initialState: stateWithOneRepository()));
+          await tester.pumpAndSettle();
+
+          expect(find.text('7 sheets'), findsOneWidget);
+          expect(settingsRepository.getMusicSheetsCount('repo-1'), 7);
+        });
+
+        testWidgets('should display the last known count when the count query fails offline', (tester) async {
+          await settingsRepository.saveMusicSheetsCount('repo-1', 5);
+          countQueryFailsOffline();
+
+          await tester.pumpWidget(createWidgetUnderTest(initialState: stateWithOneRepository()));
+          await tester.pumpAndSettle();
+
+          expect(find.text('5 sheets'), findsOneWidget);
+        });
+
+        testWidgets('should display no count when it fails and was never fetched', (tester) async {
+          countQueryFailsOffline();
+
+          await tester.pumpWidget(createWidgetUnderTest(initialState: stateWithOneRepository()));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Public Repo 1'), findsOneWidget);
+          expect(find.textContaining('sheets'), findsNothing);
+        });
       });
 
       testWidgets('should display private repositories when Personal tab is selected', (tester) async {
@@ -333,6 +389,7 @@ void main() {
                 RepositoryProvider<FirebaseFirestoreRepository>.value(
                   value: mockFirebaseRepository,
                 ),
+                RepositoryProvider<SettingsRepository>.value(value: settingsRepository),
               ],
               child: const RepositoriesView(mode: RepositoriesViewMode.management),
             ),
