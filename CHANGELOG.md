@@ -25,7 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
--
+- Digitálne JKS 245: opravené tóny melódie v 2. takte (A namiesto H) a v 3. takte (H namiesto A)
+- Digitálne JKS 352: opravené tóny melódie v 8. takte (G namiesto A) a v 17. takte (Es namiesto E, bez odrážky)
 
 ### Security
 
