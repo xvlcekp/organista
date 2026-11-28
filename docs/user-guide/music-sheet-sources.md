@@ -35,6 +35,13 @@ Postupne je v pláne pridávať ďalší obsah.
 
 ## História úprav
 
+### 28.11.2026
+
+- **JKS - digitálne**: v piesni 245 (My klaniame sa tebe) opravené tóny melódie v 2. takte (A namiesto H)
+  a v 3. takte (H namiesto A).
+- **JKS - digitálne**: v piesni 352 (Neopúšťaj nás) opravené tóny melódie v 8. takte (G namiesto A) a v 17. takte
+  (Es namiesto E, bez odrážky).
+
 ### 23.11.2026
 
 - Nový repozitár **Nová tvorba** - 297 nôt (PDF) novej tvorby k _Liturgickému spevníku_ zo stránky
