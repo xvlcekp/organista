@@ -29,4 +29,13 @@ void main() {
 
     expect(repository.getLastSeenVersion(), isNull);
   });
+
+  test('music sheets count is null until fetched and persists per repository once saved', () async {
+    expect(repository.getMusicSheetsCount('repo-1'), isNull);
+
+    await repository.saveMusicSheetsCount('repo-1', 615);
+
+    expect(repository.getMusicSheetsCount('repo-1'), 615);
+    expect(repository.getMusicSheetsCount('repo-2'), isNull);
+  });
 }

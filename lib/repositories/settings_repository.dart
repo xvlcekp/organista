@@ -9,6 +9,7 @@ class SettingsRepository {
   static const String _showNavigationArrowsKey = 'show_navigation_arrows';
   static const String _keepScreenOnKey = 'keep_screen_on';
   static const String _lastSeenVersionKey = 'last_seen_version';
+  static const String _musicSheetsCountKeyPrefix = 'music_sheets_count_';
 
   SettingsRepository(this._prefs);
 
@@ -23,6 +24,10 @@ class SettingsRepository {
 
   /// The app version the user last ran; null on the first run.
   String? getLastSeenVersion() => _prefs.getString(_lastSeenVersionKey);
+
+  /// The number of music sheets a repository had when it was last counted on this device, or null if it never was.
+  /// Firestore cannot answer a count query offline, so the repository tiles fall back to this value.
+  int? getMusicSheetsCount(String repositoryId) => _prefs.getInt('$_musicSheetsCountKeyPrefix$repositoryId');
 
   // Write methods
   Future<void> saveThemeModeIndex(int index) async {
@@ -43,6 +48,10 @@ class SettingsRepository {
 
   Future<void> saveLastSeenVersion(String version) async {
     await _prefs.setString(_lastSeenVersionKey, version);
+  }
+
+  Future<void> saveMusicSheetsCount(String repositoryId, int count) async {
+    await _prefs.setInt('$_musicSheetsCountKeyPrefix$repositoryId', count);
   }
 
   /// Clear all settings (useful for reset or logout scenarios)

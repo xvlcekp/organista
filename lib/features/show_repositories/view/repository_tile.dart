@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -13,6 +15,7 @@ import 'package:provider/provider.dart';
 import 'package:organista/features/music_sheet_repository/view/music_sheet_repository_view.dart';
 import 'package:organista/models/repositories/repository.dart';
 import 'package:organista/repositories/firebase_firestore_repository.dart';
+import 'package:organista/repositories/settings_repository.dart';
 import 'package:organista/extensions/buildcontext/localization.dart';
 
 class RepositoryTile extends StatelessWidget {
@@ -192,9 +195,10 @@ class _RepositoryCardContent extends StatelessWidget {
   }
 }
 
-/// Displays the count of music sheets in a repository with loading state.
+/// Displays the count of music sheets in a repository.
 ///
-/// Stateful so the count query runs once per repository, not on every rebuild of the tile.
+/// Stateful so the count query runs once per repository, not on every rebuild of the tile. The last known count
+/// is shown straight away and whenever the query fails, because Firestore cannot count while offline.
 class _MusicSheetsCount extends StatefulWidget {
   final Repository repository;
 
@@ -207,7 +211,7 @@ class _MusicSheetsCount extends StatefulWidget {
 }
 
 class _MusicSheetsCountState extends State<_MusicSheetsCount> {
-  Future<int>? _count;
+  late Future<int?> _count;
 
   @override
   void initState() {
@@ -223,17 +227,35 @@ class _MusicSheetsCountState extends State<_MusicSheetsCount> {
     }
   }
 
-  Future<int> _loadMusicSheetsCount() {
-    return context.read<FirebaseFirestoreRepository>().getRepositoryMusicSheetsCount(widget.repository.repositoryId);
+  Future<int?> _loadMusicSheetsCount() async {
+    final repositoryId = widget.repository.repositoryId;
+    final settingsRepository = context.read<SettingsRepository>();
+    try {
+      final count = await context.read<FirebaseFirestoreRepository>().getRepositoryMusicSheetsCount(repositoryId);
+      unawaited(settingsRepository.saveMusicSheetsCount(repositoryId, count));
+      return count;
+    } on RepositoryError {
+      return settingsRepository.getMusicSheetsCount(repositoryId);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final localizations = context.loc;
+    final repositoryId = widget.repository.repositoryId;
 
-    return FutureBuilder<int>(
+    return FutureBuilder<int?>(
+      key: ValueKey(repositoryId),
       future: _count,
+      initialData: context.read<SettingsRepository>().getMusicSheetsCount(repositoryId),
       builder: (context, snapshot) {
+        final count = snapshot.data;
+        if (count != null) {
+          return Text(
+            '$count ${localizations.sheets(count)}',
+            style: const TextStyle(color: Colors.white),
+          );
+        }
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SizedBox(
             height: 16,
@@ -241,12 +263,7 @@ class _MusicSheetsCountState extends State<_MusicSheetsCount> {
             child: CircularProgressIndicator(),
           );
         }
-
-        final count = snapshot.data ?? 0;
-        return Text(
-          '$count ${localizations.sheets(count)}',
-          style: const TextStyle(color: Colors.white),
-        );
+        return const SizedBox.shrink();
       },
     );
   }
