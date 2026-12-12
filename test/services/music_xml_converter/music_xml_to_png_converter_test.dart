@@ -11,16 +11,17 @@ import 'package:organista/services/music_xml_converter/music_xml_to_png_converte
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
 /// Fake platform that hands out controllers replaying scripted [channelMessages]
-/// once the export JavaScript is invoked.
+/// once the export JavaScript is invoked. A [webResourceError] is reported first.
 class FakeWebViewPlatform extends WebViewPlatform {
-  FakeWebViewPlatform({required this.channelMessages});
+  FakeWebViewPlatform({required this.channelMessages, this.webResourceError});
 
   final List<String> channelMessages;
+  final WebResourceError? webResourceError;
   FakePlatformWebViewController? lastController;
 
   @override
   PlatformWebViewController createPlatformWebViewController(PlatformWebViewControllerCreationParams params) {
-    return lastController = FakePlatformWebViewController(params, channelMessages);
+    return lastController = FakePlatformWebViewController(params, channelMessages, webResourceError);
   }
 
   @override
@@ -30,9 +31,10 @@ class FakeWebViewPlatform extends WebViewPlatform {
 }
 
 class FakePlatformWebViewController extends PlatformWebViewController {
-  FakePlatformWebViewController(super.params, this.channelMessages) : super.implementation();
+  FakePlatformWebViewController(super.params, this.channelMessages, this.webResourceError) : super.implementation();
 
   final List<String> channelMessages;
+  final WebResourceError? webResourceError;
   JavaScriptChannelParams? channelParams;
   FakePlatformNavigationDelegate? navigationDelegate;
   final List<String> runJavaScriptCalls = [];
@@ -64,6 +66,8 @@ class FakePlatformWebViewController extends PlatformWebViewController {
     if (javaScript.startsWith('exportSheetToPng')) {
       unawaited(
         Future<void>.microtask(() {
+          final error = webResourceError;
+          if (error != null) navigationDelegate?.onWebResourceError?.call(error);
           for (final message in channelMessages) {
             channelParams?.onMessageReceived(JavaScriptMessage(message: message));
           }
@@ -77,10 +81,16 @@ class FakePlatformNavigationDelegate extends PlatformNavigationDelegate {
   FakePlatformNavigationDelegate(super.params) : super.implementation();
 
   PageEventCallback? onPageFinished;
+  WebResourceErrorCallback? onWebResourceError;
 
   @override
   Future<void> setOnPageFinished(PageEventCallback onPageFinished) async {
     this.onPageFinished = onPageFinished;
+  }
+
+  @override
+  Future<void> setOnWebResourceError(WebResourceErrorCallback onWebResourceError) async {
+    this.onWebResourceError = onWebResourceError;
   }
 }
 
@@ -175,6 +185,55 @@ void main() {
         converter.convertToPngFiles(musicSheet: musicSheet, fileBytes: fileBytes, outputDirectory: tempDir),
         throwsA(isA<Exception>().having((e) => e.toString(), 'message', contains('OSMD failed'))),
       );
+    });
+
+    // ORGANISTA-7H: under memory pressure iOS kills the WebView's process and the export JavaScript never
+    // answers. The export used to wait for its whole two-minute timeout for that sheet.
+    test('fails right away when the WebView process is terminated', () async {
+      WebViewPlatform.instance = FakeWebViewPlatform(
+        channelMessages: const [],
+        webResourceError: const WebResourceError(
+          errorCode: 2,
+          description: '',
+          errorType: WebResourceErrorType.webContentProcessTerminated,
+          isForMainFrame: true,
+        ),
+      );
+      final converter = MusicXmlToPngConverter();
+
+      await expectLater(
+        converter
+            .convertToPngFiles(musicSheet: musicSheet, fileBytes: fileBytes, outputDirectory: tempDir)
+            .timeout(const Duration(seconds: 2)),
+        throwsA(
+          isA<Exception>().having((e) => e.toString(), 'message', contains('webContentProcessTerminated')),
+        ),
+      );
+    });
+
+    test('keeps exporting when only a sub-resource of the page fails to load', () async {
+      WebViewPlatform.instance = FakeWebViewPlatform(
+        channelMessages: [
+          'c:${base64Encode([1])}',
+          'p:',
+          'd:',
+        ],
+        webResourceError: const WebResourceError(
+          errorCode: -1,
+          description: 'net::ERR_FILE_NOT_FOUND',
+          errorType: WebResourceErrorType.fileNotFound,
+          isForMainFrame: false,
+        ),
+      );
+      final converter = MusicXmlToPngConverter();
+
+      final paths = await converter.convertToPngFiles(
+        musicSheet: musicSheet,
+        fileBytes: fileBytes,
+        outputDirectory: tempDir,
+      );
+
+      expect(paths, hasLength(1));
     });
   });
 }

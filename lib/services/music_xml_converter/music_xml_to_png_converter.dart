@@ -64,6 +64,13 @@ class MusicXmlToPngConverter {
               '$_pageWidthPx, $_rasterScale)',
             );
           },
+          // iOS kills the WebView's process under memory pressure and the export JavaScript never answers;
+          // without this the sheet would hold up the export for the whole timeout.
+          onWebResourceError: (error) {
+            if (error.isForMainFrame ?? true) {
+              assembler.fail('the WebView stopped (${error.errorType?.name ?? error.description})');
+            }
+          },
         ),
       )
       // ignore: unawaited_futures Communication with the native platform
