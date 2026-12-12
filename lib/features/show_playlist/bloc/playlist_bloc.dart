@@ -145,6 +145,14 @@ class PlaylistBloc extends Bloc<PlaylistEvent, PlaylistState> {
       ),
     );
 
+    // The playlist stream replaces a playlist that is gone (deleted on another device) with the placeholder.
+    // Adding to it would write to a document that does not exist.
+    if (playlist.playlistId == Playlist.empty().playlistId) {
+      logger.w('Skipping add of ${musicSheets.length} music sheet(s): the playlist no longer exists');
+      emit(PlaylistErrorState(error: const PlaylistErrorUnknown(), playlist: state.playlist));
+      return;
+    }
+
     // Separate new music sheets from duplicates
     final duplicates = <MusicSheet>[];
     final newMusicSheets = <MusicSheet>[];

@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Digitálne JKS 352: opravené tóny melódie v 8. takte (G namiesto A) a v 17. takte (Es namiesto E, bez odrážky)
 - Repozitáre bez internetu zobrazujú posledný známy počet položiek namiesto 0
 - Dialóg na zadanie názvu sa dá zavrieť aj vtedy, keď klávesnica zakryje položku, z ktorej bol otvorený
+- Pridanie nôt do playlistu, ktorý už neexistuje, skončí chybou bez zápisu do databázy
 
 ### Security
 
