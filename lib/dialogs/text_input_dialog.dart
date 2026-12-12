@@ -21,7 +21,9 @@ Future<String?> showTextInputDialog({
 
   return showDialog<String>(
     context: context,
-    builder: (_) {
+    // The buttons use the dialog's own context: the caller's can be unmounted while the dialog is open, such as a
+    // list tile that the soft keyboard pushes out of the list.
+    builder: (dialogContext) {
       return AlertDialog(
         title: Text(title),
         content: TextField(
@@ -34,7 +36,7 @@ Future<String?> showTextInputDialog({
         actions: [
           TextButton(
             onPressed: () {
-              Navigator.of(context).pop(); // Close dialog without saving
+              Navigator.of(dialogContext).pop(); // Close dialog without saving
             },
             child: Text(localizations.cancel),
           ),
@@ -43,13 +45,13 @@ Future<String?> showTextInputDialog({
             onPressed: () {
               final input = textController.text.trim();
               if (input.isEmpty) {
-                showErrorDialog(context: context, text: localizations.inputCannotBeEmpty);
+                showErrorDialog(context: dialogContext, text: localizations.inputCannotBeEmpty);
                 return; // Stop execution here
               } else if (input == rejectedText) {
-                showErrorDialog(context: context, text: localizations.inputCannotBeSameAsCurrent);
+                showErrorDialog(context: dialogContext, text: localizations.inputCannotBeSameAsCurrent);
                 return; // Stop execution here
               } else {
-                Navigator.of(context).pop(input); // Close the dialog
+                Navigator.of(dialogContext).pop(input); // Close the dialog
               }
             },
             child: Text(actionLabel),
