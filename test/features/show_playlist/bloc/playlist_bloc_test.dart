@@ -444,6 +444,27 @@ void main() {
         ],
       );
 
+      // ORGANISTA-7K: once the playlist stream reports the playlist as gone, the state holds the placeholder
+      // playlist. Adding to it wrote to `playlists/1`, which the rules reject.
+      blocTest<PlaylistBloc, PlaylistState>(
+        'reports an error without writing when the playlist no longer exists',
+        build: () => bloc,
+        seed: () => PlaylistLoadedState(isLoading: false, playlist: Playlist.empty()),
+        act: (bloc) => bloc.add(
+          AddMusicSheetsToPlaylistEvent(musicSheets: newMusicSheets, playlist: Playlist.empty()),
+        ),
+        expect: () => [
+          PlaylistLoadedState(isLoading: true, playlist: Playlist.empty()),
+          PlaylistErrorState(error: const PlaylistErrorUnknown(), playlist: Playlist.empty()),
+        ],
+        verify: (_) => verifyNever(
+          mockFirebaseFirestoreRepository.addMusicSheetsToPlaylist(
+            playlist: anyNamed('playlist'),
+            musicSheets: anyNamed('musicSheets'),
+          ),
+        ),
+      );
+
       blocTest<PlaylistBloc, PlaylistState>(
         'emits [PlaylistLoadedState(isLoading: true), PlaylistLoadedState(isLoading: false)] when add succeeds',
         setUp: () {

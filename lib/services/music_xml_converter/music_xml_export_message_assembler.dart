@@ -37,9 +37,13 @@ class MusicXmlExportMessageAssembler {
     } else if (message.startsWith(_allDonePrefix)) {
       _completer.complete(List.unmodifiable(_pages));
     } else if (message.startsWith(_errorPrefix)) {
-      _completer.completeError(
-        Exception('MusicXML export failed: ${message.characters.getRange(_prefixLength).string}'),
-      );
+      fail(message.characters.getRange(_prefixLength).string);
     }
+  }
+
+  /// Fails the export with [reason]; also used when the WebView itself is gone and can no longer answer.
+  void fail(String reason) {
+    if (_completer.isCompleted) return;
+    _completer.completeError(Exception('MusicXML export failed: $reason'));
   }
 }
