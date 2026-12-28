@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart' show CacheManager;
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -35,6 +36,17 @@ bool isPdfFetchFailure(Object error) =>
     error is HttpException ||
     error is ClientException ||
     error is OSError;
+
+/// Whether [error] means the platform's PDF renderer rejected the file itself rather than that the app misbehaved.
+/// pdfx reports it as "Can't open file" on Android, where `PdfRenderer` throws for a file that is not a PDF or is
+/// damaged, and as "Invalid PDF format" on iOS. One user's own uploads failed like this in the upload preview, the
+/// viewer and the playlist thumbnails, while other PDFs opened on the same device (ORGANISTA-7S).
+@visibleForTesting
+bool isUnreadablePdf(Object error) {
+  if (error is! PlatformException) return false;
+  final message = error.message ?? '';
+  return message.contains("Can't open file") || message.contains('Invalid PDF format');
+}
 
 /// Closes [document], logging instead of throwing when the native side refuses.
 ///
@@ -136,6 +148,8 @@ PdfLoadResult usePdfDocument(MusicSheetSource source, {PdfDocumentOpener? docume
       } catch (e, stackTrace) {
         if (isPdfFetchFailure(e)) {
           logger.w("Failed to load PDF: the file could not be fetched", error: e);
+        } else if (isUnreadablePdf(e)) {
+          logger.w("Failed to load PDF: the platform cannot read the file", error: e);
         } else {
           logger.e("Failed to load PDF", error: e, stackTrace: stackTrace);
         }

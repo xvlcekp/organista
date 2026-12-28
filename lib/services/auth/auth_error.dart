@@ -15,6 +15,13 @@ const Map<String, AuthError> authErrorMapping = {
   'network-request-failed': AuthErrorNetworkRequestFailed(),
 };
 
+/// Failures Firebase Auth reports only as `unknown`, recognised by a part of the exception message.
+/// Android wraps a connection that died mid-request as
+/// "An internal error has occurred. [ Software caused connection abort".
+const Map<String, AuthError> authErrorMessageMapping = {
+  'Software caused connection abort': AuthErrorNetworkRequestFailed(),
+};
+
 /// Every auth failure the app knows about. `AuthProvider` implementations throw only these, so callers
 /// catch a single type, and `sealed` makes every `switch` over it (e.g. the error dialog text) exhaustive.
 @immutable
@@ -22,7 +29,10 @@ sealed class AuthError implements Exception {
   const AuthError();
 
   factory AuthError.from(FirebaseAuthException exception) {
-    return authErrorMapping[exception.code.toLowerCase().trim()] ?? AuthErrorUnknown(exception: exception);
+    final message = exception.message ?? '';
+    return authErrorMapping[exception.code.toLowerCase().trim()] ??
+        authErrorMessageMapping.entries.where((entry) => message.contains(entry.key)).firstOrNull?.value ??
+        AuthErrorUnknown(exception: exception);
   }
 }
 

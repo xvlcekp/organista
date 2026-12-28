@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dialóg na zadanie názvu sa dá zavrieť aj vtedy, keď klávesnica zakryje položku, z ktorej bol otvorený
 - Pridanie nôt do playlistu, ktorý už neexistuje, skončí chybou bez zápisu do databázy
 - Export playlistu do PDF nečaká 2 minúty na digitálne noty, keď systém pri nedostatku pamäte ukončí ich vykresľovanie
+- Prihlásenie pri prerušenom spojení ohlási chybu pripojenia namiesto neznámej chyby
 
 ### Security
 

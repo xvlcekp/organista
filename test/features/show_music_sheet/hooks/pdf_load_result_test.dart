@@ -69,6 +69,43 @@ void main() {
       }
     });
 
+    group('Unreadable File Detection (Unit Tests)', () {
+      final unreadableFileErrors = [
+        (
+          // The code and the message prefix are the plugin's exception class name, obfuscated in a release build.
+          PlatformException(code: 'lk1', message: "lk1: Can't open file", details: 'Cause: null, Stacktrace: ...'),
+          "Android's PdfRenderer rejecting the file (ORGANISTA-7S)",
+        ),
+        (
+          PlatformException(code: 'PdfRendererException', message: "PdfRendererException: Can't open file"),
+          "Android's PdfRenderer rejecting the file in a debug build",
+        ),
+        (
+          PlatformException(code: 'RENDER_ERROR', message: 'Invalid PDF format'),
+          'iOS failing to parse the file',
+        ),
+      ];
+
+      for (final (error, description) in unreadableFileErrors) {
+        test('should identify $description as an unreadable file', () {
+          expect(isUnreadablePdf(error), isTrue);
+        });
+      }
+
+      final otherErrors = [
+        (PlatformException(code: 'lk1', message: 'lk1: Unknown error'), 'another pdfx failure'),
+        (PlatformException(code: 'pdf_renderer'), 'PlatformException without a message'),
+        (const FormatException('Invalid PDF format'), 'FormatException'),
+        (const SocketException('Network unreachable'), 'SocketException'),
+      ];
+
+      for (final (error, description) in otherErrors) {
+        test('should not identify $description as an unreadable file', () {
+          expect(isUnreadablePdf(error), isFalse);
+        });
+      }
+    });
+
     group('usePdfDocument Hook (Widget Tests)', () {
       late MockCacheManager mockCacheManager;
       late MusicSheetSource testSource;

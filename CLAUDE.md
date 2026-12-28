@@ -83,7 +83,7 @@ lib/
 
 **Network state**: `ConnectivityService` (lib/services/connectivity) is the single source of truth (`isOnline`, `onlineChanges`); `ConnectivityCubit` only mirrors it for widgets. Blocs read the service directly. Use it only for operations that genuinely need a network (Storage uploads, PDF export of uncached sheets, viewer error messages, adding *uncached* sheets to a playlist). Never pre-check connectivity before a plain Firestore write — Firestore queues those offline natively.
 
-**Error tracking**: Sentry. Captured via `Sentry.captureException()` in catch blocks and automatically via `SentryWidget` wrapper. `SentryWidget` wraps the root widget in `main.dart`.
+**Error tracking**: Sentry. Captured via `Sentry.captureException()` in catch blocks and automatically via `SentryWidget` wrapper. `SentryWidget` wraps the root widget in `main.dart`. `logger.e` and `logger.f` also report to Sentry (`CustomLogger`), so a failure the app cannot prevent is logged with `logger.w`: the device is offline, or the platform cannot read a file the user picked (`isPdfFetchFailure` and `isUnreadablePdf` in `pdf_load_result.dart`). Firebase Auth failures become `AuthError`s through the tables in `auth_error.dart`: `authErrorMapping` by error code, `authErrorMessageMapping` by message for failures Firebase reports only as `unknown`. Add an entry there instead of a special case, and only for a message seen in production. ORGANISTA-81 (`RenderBox was not laid out` from `PopupMenuButton`) is a Flutter bug on Android 14, still present in Flutter 3.50.4, and is deliberately not worked around: 2 events from 1 user by 2026-12-28, and the menu opens on the next tap.
 
 ### Testing Patterns
 
